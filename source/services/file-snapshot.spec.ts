@@ -991,19 +991,20 @@ test.serial('FileSnapshotService defaults to current working directory', t => {
 	t.truthy(service);
 });
 
-test.serial('FileSnapshotService getModifiedFiles handles git not available', async t => {
-	const tempDir = await createTempDir();
+test.serial('FileSnapshotService returns unavailable without warning spam outside a git repository', async t => {
+	const tempDir = await fs.mkdtemp(path.join(tmpdir(), 'nanocoder-no-git-'));
 	try {
-		// Create a directory that's not a git repo
-		const nonGitDir = path.join(tempDir, 'non-git-repo');
-		await fs.mkdir(nonGitDir, {recursive: true});
+		const service = new FileSnapshotService(tempDir);
+		const first = service.getModifiedFilesResult();
+		const second = service.getModifiedFilesResult();
 
-		const service = new FileSnapshotService(nonGitDir);
-		const files = service.getModifiedFiles();
-
-		// Should return empty array or array when git is not available
-		// (may return files from parent git repo in some environments)
-		t.true(Array.isArray(files));
+		t.deepEqual(first, {
+			files: [],
+			truncated: false,
+			truncatedCount: 0,
+			available: false,
+		});
+		t.deepEqual(second, first);
 	} finally {
 		await cleanupTempDir(tempDir);
 	}

@@ -69,6 +69,7 @@ function isMaxBufferError(error: unknown): boolean {
  */
 export class FileSnapshotService {
 	private readonly workspaceRoot: string;
+	private gitUnavailableWarned = false;
 
 	constructor(workspaceRoot: string = process.cwd()) {
 		this.workspaceRoot = workspaceRoot;
@@ -508,12 +509,25 @@ export class FileSnapshotService {
 				truncatedCount: 0,
 				available: true,
 			};
-		} catch {
-			notifyWarning('Git not available for file tracking', true, {
-				context: {
+		} catch (error) {
+			const isGitMissing =
+				typeof error === 'object' &&
+				error !== null &&
+				(error as NodeJS.ErrnoException).code === 'ENOENT';
+
+			if (isGitMissing && !this.gitUnavailableWarned) {
+				this.gitUnavailableWarned = true;
+				notifyWarning('Git is not installed; file tracking is unavailable', true, {
+					context: {
+						workspaceRoot: this.workspaceRoot,
+					},
+				});
+			} else {
+				getLogger().debug('Git file tracking unavailable', {
 					workspaceRoot: this.workspaceRoot,
-				},
-			});
+					error: formatError(error),
+				});
+			}
 			return {
 				files: [],
 				truncated: false,
